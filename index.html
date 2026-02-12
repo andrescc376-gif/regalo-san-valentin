@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Mi Regalo de San Valentín</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #ffe6f2; font-family: 'Arial', sans-serif; }
+        canvas { display: block; background: linear-gradient(#87CEEB, #E0F6FF); }
+        #mensaje-final {
+            display: none;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 0 30px rgba(255, 77, 148, 0.4);
+            text-align: center;
+            border: 5px solid #ff4d94;
+            max-width: 80%;
+            z-index: 10;
+        }
+        h1 { color: #ff4d94; margin-bottom: 10px; }
+        p { font-size: 1.3em; color: #555; line-height: 1.5; }
+        .corazon-grande { color: #ff4d94; font-size: 60px; animation: latido 1s infinite; }
+        @keyframes latido {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        button {
+            padding: 12px 25px;
+            cursor: pointer;
+            border-radius: 10px;
+            border: none;
+            background: #ff4d94;
+            color: white;
+            font-weight: bold;
+            font-size: 1em;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="mensaje-final">
+        <div class="corazon-grande">❤️</div>
+        <h1>¡Lo lograste!</h1>
+        <p>Eres la persona que hace que mi mundo salte de alegría.<br>
+        <strong>¿Quieres ser mi San Valentín hoy y siempre felicidades
+        te ganaste un cupon para hacer lo que quieras por todo un dia
+        att tu novio williander </strong></p>
+        <button onclick="location.reload()">Volver a jugar</button>
+    </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const mensajeFinal = document.getElementById('mensaje-final');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const gravity = 0.6;
+const scrollSpeed = 5;
+let frameCount = 0;
+
+class Player {
+    constructor() {
+        this.width = 40;
+        this.height = 60;
+        this.x = 100;
+        this.y = canvas.height - 150;
+        this.vy = 0;
+        this.jumpStrength = -14;
+        this.onGround = false;
+        this.walking = false;
+    }
+
+    draw() {
+        ctx.save();
+        ctx.translate(this.x + this.width/2, this.y + this.height/2);
+
+        // 1. Dibujar Corazón de fondo (Rosado suave)
+        ctx.fillStyle = "rgba(255, 182, 193, 0.7)";
+        ctx.beginPath();
+        ctx.moveTo(0, 10);
+        ctx.bezierCurveTo(-20, -10, -30, 5, 0, 25);
+        ctx.bezierCurveTo(30, 5, 20, -10, 0, 10);
+        ctx.fill();
+
+        // 2. Dibujar Persona (Stickman Blanco)
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+
+        // Cabeza
+        ctx.beginPath();
+        ctx.arc(0, -15, 6, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Cuerpo
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.lineTo(0, 5);
+        ctx.stroke();
+
+        // Brazos
+        ctx.beginPath();
+        ctx.moveTo(0, -5);
+        ctx.lineTo(-10, 2);
+        ctx.moveTo(0, -5);
+        ctx.lineTo(10, 2);
+        ctx.stroke();
+
+        // Piernas (Animación simple)
+        let legAngle = this.walking ? Math.sin(frameCount * 0.2) * 10 : 0;
+        ctx.beginPath();
+        ctx.moveTo(0, 5);
+        ctx.lineTo(-8 + legAngle, 20); // Pierna izq
+        ctx.moveTo(0, 5);
+        ctx.lineTo(8 - legAngle, 20);  // Pierna der
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    update() {
+        this.vy += gravity;
+        this.y += this.vy;
+
+        if (this.y + this.height > canvas.height - 50) {
+            this.y = canvas.height - 50 - this.height;
+            this.vy = 0;
+            this.onGround = true;
+        } else {
+            this.onGround = false;
+        }
+    }
+}
+
+class Platform {
+    constructor(x, y, w) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = 20;
+    }
+    draw(offset) {
+        ctx.fillStyle = '#8bc34a'; // Verde tipo pasto
+        ctx.fillRect(this.x - offset, this.y, this.w, this.h);
+        ctx.fillStyle = '#7cb342';
+        ctx.fillRect(this.x - offset, this.y + 15, this.w, 5);
+    }
+}
+
+const player = new Player();
+const platforms = [
+    new Platform(400, canvas.height - 180, 150),
+    new Platform(700, canvas.height - 300, 150),
+    new Platform(1000, canvas.height - 400, 150),
+    new Platform(1300, canvas.height - 250, 200),
+];
+
+const tower = { x: 1800, y: canvas.height - 350, w: 120, h: 300 };
+let offset = 0;
+let gameActive = true;
+const keys = {};
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function animate() {
+    if (!gameActive) return;
+    requestAnimationFrame(animate);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    frameCount++;
+
+    // Dibujar Suelo
+    ctx.fillStyle = '#5d4037';
+    ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+
+    // Movimiento y Cámara
+    player.walking = false;
+    if (keys['ArrowRight']) {
+        player.walking = true;
+        if (player.x < canvas.width / 3) player.x += 5;
+        else offset += scrollSpeed;
+    }
+    if (keys['ArrowLeft'] && player.x > 10) {
+        player.walking = true;
+        player.x -= 5;
+    }
+    
+    if ((keys['Space'] || keys['ArrowUp']) && player.onGround) {
+        player.vy = player.jumpStrength;
+        player.onGround = false;
+    }
+
+    // Plataformas y colisiones
+    platforms.forEach(p => {
+        p.draw(offset);
+        if (player.x + player.width > p.x - offset && 
+            player.x < p.x - offset + p.w &&
+            player.y + player.height <= p.y + player.vy && 
+            player.y + player.height + player.vy >= p.y) {
+            player.vy = 0;
+            player.y = p.y - player.height;
+            player.onGround = true;
+        }
+    });
+
+    // Torre (Meta)
+    ctx.fillStyle = '#9e9e9e';
+    ctx.fillRect(tower.x - offset, tower.y, tower.w, tower.h);
+    // Ventana de la torre
+    ctx.fillStyle = '#333';
+    ctx.fillRect(tower.x - offset + 45, tower.y + 40, 30, 40);
+    // Techo decorativo
+    ctx.fillStyle = '#757575';
+    ctx.fillRect(tower.x - offset - 10, tower.y - 20, tower.w + 20, 30);
+    ctx.fillStyle = 'white';
+    ctx.font = "bold 20px Arial";
+    ctx.fillText("META", tower.x - offset + 35, tower.y + 120);
+
+    // Condición de victoria
+    if (player.x + player.width > tower.x - offset) {
+        gameActive = false;
+        mensajeFinal.style.display = 'block';
+    }
+
+    player.update();
+    player.draw();
+}
+
+animate();
+</script>
+</body>
+</html>
